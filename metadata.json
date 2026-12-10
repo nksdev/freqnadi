@@ -1,0 +1,10 @@
+{
+  "name": "namanmic FreqNadi",
+  "description": "Local-first personal frequency workstation for mindful sound exploration, stepped blind frequency discovery, multi-layer Web Audio synthesis, live FFT/spectrogram acoustics, meditation rituals, and evidence-based research.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
