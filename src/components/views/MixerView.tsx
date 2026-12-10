@@ -305,7 +305,7 @@ export function MixerView({
             onChange={(e) => setMixName(e.target.value)}
             placeholder="Name this soundscape"
             aria-label="Soundscape name"
-            className="flex-1 min-w-[200px] min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+            className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] min-h-[42px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
           />
           <button
             type="button"

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
   AudioLines,
   BookOpen,
   Compass,
@@ -46,6 +47,7 @@ import {
   buildChakraPlayLayers,
   buildScanConfig,
   clamp,
+  computeRemainingSeconds,
   decodeSharePayload,
   formatTime,
   shuffleArray,
@@ -88,13 +90,21 @@ export default function App() {
   const [db, setDb] = useState<FreqNadiDB>(initialData.db);
   const [storageAvailable, setStorageAvailable] = useState<boolean>(initialData.storageAvailable);
   const [activeView, setActiveView] = useState<ViewId>('home');
+  const [viewHistory, setViewHistory] = useState<ViewId[]>([]);
   const [notice, setNotice] = useState<string>('Ready. Start with low device volume.');
   const [volumePct, setVolumePct] = useState<number>(8);
-  const [playback, setPlayback] = useState<{ mode: PlaybackMode; label: string; isPlaying: boolean }>({
+  const [playback, setPlayback] = useState<{
+    mode: PlaybackMode;
+    label: string;
+    isPlaying: boolean;
+    endTimeMs: number | null;
+  }>({
     mode: 'idle',
     label: '',
     isPlaying: false,
+    endTimeMs: null,
   });
+  const [playbackRemainingSec, setPlaybackRemainingSec] = useState<number | null>(null);
 
   // Theme state (defaults to dark, synced with <html>.dark)
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -124,6 +134,7 @@ export default function App() {
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
   const [quickFinderOpen, setQuickFinderOpen] = useState<boolean>(false);
   const [sleepTimerOpen, setSleepTimerOpen] = useState<boolean>(false);
+  const [sleepEndMs, setSleepEndMs] = useState<number | null>(null);
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
   const [sleepFadeSec, setSleepFadeSec] = useState<number>(20);
   const [zenOpen, setZenOpen] = useState<boolean>(false);
@@ -237,8 +248,8 @@ export default function App() {
   }, [engine, volumePct]);
 
   useEffect(() => {
+    // Only release microphone on pagehide for privacy; keep audio playing when screen locks or app backgrounds!
     const onPageHide = () => {
-      engine.stopSound(false);
       engine.stopMic();
     };
     window.addEventListener('pagehide', onPageHide);
@@ -249,11 +260,146 @@ export default function App() {
     };
   }, [engine]);
 
-  const navigate = useCallback((view: ViewId) => {
-    setActiveView(view);
+  // Keep screen awake during full-screen Zen Visual Mode (optional API, releases cleanly when closed)
+  useEffect(() => {
+    if (!zenOpen) return;
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    const requestLock = async () => {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        };
+        if (nav.wakeLock && document.visibilityState === 'visible') {
+          wakeLock = await nav.wakeLock.request('screen');
+        }
+      } catch {
+        // unsupported or battery saver blocked
+      }
+    };
+    void requestLock();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void requestLock();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+      }
+    };
+  }, [zenOpen]);
+
+  const activeViewRef = useRef<ViewId>(activeView);
+  activeViewRef.current = activeView;
+  const viewHistoryRef = useRef<ViewId[]>(viewHistory);
+  viewHistoryRef.current = viewHistory;
+
+  const navigate = useCallback((view: ViewId, options?: { fromPopState?: boolean }) => {
+    const prev = activeViewRef.current;
+    if (view !== prev) {
+      if (!options?.fromPopState) {
+        setViewHistory((hist) => [...hist.slice(-29), prev]);
+        try {
+          window.history.pushState({ freqnadiView: view }, '');
+        } catch {
+          // ignore in sandboxed iframes
+        }
+      }
+      setActiveView(view);
+    }
     setTabletMenuOpen(false);
     setMobileSheetOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const handleGoBack = useCallback(() => {
+    if (zenOpen) {
+      setZenOpen(false);
+      return;
+    }
+    if (quickFinderOpen) {
+      setQuickFinderOpen(false);
+      return;
+    }
+    if (sleepTimerOpen) {
+      setSleepTimerOpen(false);
+      return;
+    }
+    if (headphoneCheckOpen) {
+      setHeadphoneCheckOpen(false);
+      return;
+    }
+    if (mobileSheetOpen) {
+      setMobileSheetOpen(false);
+      return;
+    }
+    if (tabletMenuOpen) {
+      setTabletMenuOpen(false);
+      return;
+    }
+
+    const hist = viewHistoryRef.current;
+    if (hist.length > 0) {
+      const target = hist[hist.length - 1];
+      setViewHistory((prev) => prev.slice(0, -1));
+      setActiveView(target);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      try {
+        window.history.replaceState({ freqnadiView: target }, '');
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    if (activeViewRef.current !== 'home') {
+      setActiveView('home');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      try {
+        window.history.replaceState({ freqnadiView: 'home' }, '');
+      } catch {
+        // ignore
+      }
+    }
+  }, [
+    zenOpen,
+    quickFinderOpen,
+    sleepTimerOpen,
+    headphoneCheckOpen,
+    mobileSheetOpen,
+    tabletMenuOpen,
+  ]);
+
+  // Keep browser Back button & iPhone Safari edge-swipe synced with in-app views
+  useEffect(() => {
+    try {
+      if (!window.history.state?.freqnadiView) {
+        window.history.replaceState({ freqnadiView: activeViewRef.current }, '');
+      }
+    } catch {
+      // ignore
+    }
+
+    const validViews = new Set<ViewId>(NAV_MODULES.map((m) => m.id));
+    const onPopState = (e: PopStateEvent) => {
+      const stateView = e.state?.freqnadiView as ViewId | undefined;
+      if (stateView && validViews.has(stateView)) {
+        setViewHistory((prev) => prev.slice(0, -1));
+        setActiveView(stateView);
+        setTabletMenuOpen(false);
+        setMobileSheetOpen(false);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+      if (activeViewRef.current !== 'home') {
+        setActiveView('home');
+        setViewHistory([]);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   // Favorites toggle (stored locally in FreqNadiDB.favorites)
@@ -274,49 +420,86 @@ export default function App() {
     [persistDb],
   );
 
-  // Sleep timer with gentle Web Audio fade-out
-  const handleStartSleepTimer = useCallback((minutes: number, fadeSec: number) => {
-    const totalSec = Math.max(60, Math.round(minutes * 60));
-    sleepFadeTriggeredRef.current = false;
-    setSleepFadeSec(fadeSec);
-    setSleepRemainingSec(totalSec);
-    setNotice(`Sleep timer set for ${minutes} min (${fadeSec}s gentle fade-out).`);
-  }, []);
+  // Wall-clock Sleep Timer with native hardware Web Audio fade-out (works even when screen turns off)
+  const handleStartSleepTimer = useCallback(
+    (minutes: number, fadeSec: number) => {
+      const totalSec = Math.max(30, Math.round(minutes * 60));
+      const endMs = Date.now() + totalSec * 1000;
+      sleepFadeTriggeredRef.current = false;
+      setSleepFadeSec(fadeSec);
+      setSleepEndMs(endMs);
+      setSleepRemainingSec(totalSec);
+      engine.scheduleSleepFade(endMs, fadeSec);
+      setNotice(
+        `Sleep timer active: ${minutes} min (${fadeSec}s gentle fade-out · keeps running with screen off).`,
+      );
+    },
+    [engine],
+  );
 
   const handleCancelSleepTimer = useCallback(() => {
     sleepFadeTriggeredRef.current = false;
+    setSleepEndMs(null);
     setSleepRemainingSec(null);
+    engine.cancelSleepFade();
     setNotice('Sleep timer cancelled.');
-  }, []);
+  }, [engine]);
 
+  // Unified drift-free wall-clock ticker for BOTH Playback countdown & Sleep Timer (re-syncs immediately on screen wake)
   useEffect(() => {
-    if (sleepRemainingSec === null) return;
-    const id = window.setInterval(() => {
-      setSleepRemainingSec((prev) => {
-        if (prev === null) return null;
-        const next = prev - 1;
-        if (
-          next > 0 &&
-          next <= sleepFadeSec &&
-          !sleepFadeTriggeredRef.current &&
-          playbackRef.current.isPlaying
-        ) {
-          sleepFadeTriggeredRef.current = true;
-          engine.fadeOutAndStop(Math.max(1, next));
-        }
-        if (next <= 0) {
+    if (!playback.isPlaying && sleepEndMs === null) {
+      setPlaybackRemainingSec(null);
+      setSleepRemainingSec(null);
+      return;
+    }
+
+    const syncTimers = () => {
+      const now = Date.now();
+      engine.syncPlaybackClock();
+
+      if (playbackRef.current.isPlaying && playbackRef.current.endTimeMs) {
+        setPlaybackRemainingSec(computeRemainingSeconds(playbackRef.current.endTimeMs, now));
+      } else {
+        setPlaybackRemainingSec(null);
+      }
+
+      if (sleepEndMs !== null) {
+        const rem = computeRemainingSeconds(sleepEndMs, now);
+        if (rem <= 0) {
           sleepFadeTriggeredRef.current = false;
+          setSleepEndMs(null);
+          setSleepRemainingSec(null);
+          engine.cancelSleepFade();
           if (playbackRef.current.isPlaying) {
             engine.stopSound(false);
           }
-          setNotice('Sleep timer finished. Playback gently stopped.');
-          return null;
+          setNotice('Sleep timer complete. Playback gently stopped.');
+        } else {
+          setSleepRemainingSec(rem);
+          if (
+            rem <= sleepFadeSec &&
+            !sleepFadeTriggeredRef.current &&
+            playbackRef.current.isPlaying
+          ) {
+            sleepFadeTriggeredRef.current = true;
+            setNotice(`Sleep timer fading out gently (${rem}s left)...`);
+          }
         }
-        return next;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [sleepRemainingSec !== null, sleepFadeSec, engine]);
+      } else {
+        setSleepRemainingSec(null);
+      }
+    };
+
+    syncTimers();
+    const id = window.setInterval(syncTimers, 500);
+    document.addEventListener('visibilitychange', syncTimers);
+    window.addEventListener('focus', syncTimers);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', syncTimers);
+      window.removeEventListener('focus', syncTimers);
+    };
+  }, [playback.isPlaying, playback.endTimeMs, sleepEndMs, sleepFadeSec, engine]);
 
   // Zero-server shareable mix & routine URL hash loader (#share=<token>)
   useEffect(() => {
@@ -356,10 +539,13 @@ export default function App() {
   }, [engine, navigate]);
 
   const handleStopAll = useCallback(() => {
+    engine.cancelSleepFade();
     engine.stopSound(true);
     engine.stopMic();
     sleepFadeTriggeredRef.current = false;
+    setSleepEndMs(null);
     setSleepRemainingSec(null);
+    setPlaybackRemainingSec(null);
     setScanRunning(false);
     if (scanRef.current.list.length > 0) {
       setScanStateText('Stopped');
@@ -594,7 +780,7 @@ export default function App() {
   const groups = ['Explore', 'Practice', 'Analyse', 'Reflect'] as const;
 
   return (
-    <div className="min-h-screen bg-[#F6F8F9] dark:bg-[#090D14] text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
+    <div className="min-h-[100dvh] bg-[#F6F8F9] dark:bg-[#090D14] text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
       {/* Desktop Left Sidebar (lg+) */}
       <aside className="hidden lg:flex lg:flex-col lg:w-[252px] lg:fixed lg:inset-y-0 border-r border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#0D131E] z-30">
         <div className="px-5 h-16 flex items-center border-b border-slate-200/90 dark:border-slate-800/90">
@@ -711,31 +897,52 @@ export default function App() {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col lg:pl-[252px] min-w-0">
-        {/* Sticky Top Bar (compact 52px on mobile to stay well within 15% sticky cap; 64px on tablet/desktop) */}
-        <header className="sticky top-0 z-30 h-[52px] md:h-16 border-b border-slate-200/90 dark:border-slate-800/90 bg-white/90 dark:bg-[#0D131E]/90 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-3">
-          {/* Left: Brand on mobile/tablet, View title on desktop */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setTabletMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="hidden md:inline-flex lg:hidden min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-            >
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            </button>
+        {/* Sticky Top Bar with iOS notch safe-area + real Back navigation */}
+        <header className="sticky top-0 z-30 pt-safe border-b border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-[#0D131E]/95 backdrop-blur-md">
+          <div className="h-[52px] md:h-16 px-3 sm:px-6 flex items-center justify-between gap-2 min-w-0">
+            {/* Left: Back button when inside a sub-view, Brand on Home mobile/tablet, View title on desktop */}
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setTabletMenuOpen(true)}
+                aria-label="Open navigation menu"
+                className="hidden md:inline-flex lg:hidden min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shrink-0"
+              >
+                <Menu className="w-5 h-5" aria-hidden="true" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => navigate('home')}
-              className="lg:hidden font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
-            >
-              namanmic <span className="text-teal-700 dark:text-teal-300">FreqNadi</span>
-            </button>
-
-            <span className="hidden lg:inline text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap truncate">
-              {currentModule.title}
-            </span>
-          </div>
+              {activeView !== 'home' ? (
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={handleGoBack}
+                    aria-label="Go back"
+                    data-testid="header-back-btn"
+                    className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 dark:hover:border-teal-400/60 transition-colors shrink-0"
+                  >
+                    <ArrowLeft className="w-4 h-4 text-teal-700 dark:text-teal-300 shrink-0" aria-hidden="true" />
+                    <span>Back</span>
+                  </button>
+                  <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <span className="sm:hidden">{currentModule.shortTitle}</span>
+                    <span className="hidden sm:inline">{currentModule.title}</span>
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('home')}
+                    className="lg:hidden font-display text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+                  >
+                    namanmic <span className="text-teal-700 dark:text-teal-300">FreqNadi</span>
+                  </button>
+                  <span className="hidden lg:inline text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap truncate">
+                    {currentModule.title}
+                  </span>
+                </>
+              )}
+            </div>
 
           {/* Center/Right: Quick Finder + Session Tools (md+) + Master Volume (md+) + Stop All + Theme Toggle */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -757,7 +964,7 @@ export default function App() {
               onClick={() => setSleepTimerOpen(true)}
               aria-label="Sleep timer with gentle fade-out"
               title="Sleep timer with gentle fade-out"
-              className={`hidden sm:inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors shrink-0 ${
+              className={`hidden sm:inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2 sm:px-2.5 py-1.5 text-xs font-medium transition-colors shrink-0 ${
                 sleepRemainingSec
                   ? 'border-teal-500/60 bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 font-mono tabular-nums'
                   : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60'
@@ -765,7 +972,7 @@ export default function App() {
             >
               <Timer className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300 shrink-0" aria-hidden="true" />
               {sleepRemainingSec ? (
-                <span>{formatTime(sleepRemainingSec)}</span>
+                <span data-testid="header-sleep-countdown">{formatTime(sleepRemainingSec)}</span>
               ) : (
                 <span className="hidden xl:inline">Sleep</span>
               )}
@@ -839,21 +1046,22 @@ export default function App() {
               )}
             </button>
           </div>
+          </div>
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 md:pb-12">
-          {/* Live Status / Active Now Playing Strip */}
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 pb-safe-lg md:pb-12 min-w-0">
+          {/* Live Status / Active Now Playing & Real-Time Countdown Strip */}
           <div
             role="status"
             aria-live="polite"
-            className={`mb-5 flex flex-wrap items-center justify-between gap-2 text-xs pb-3 border-b ${
-              playback.isPlaying
+            className={`mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs pb-3 border-b ${
+              playback.isPlaying || sleepRemainingSec
                 ? 'rounded-xl border border-teal-500/40 bg-teal-50/70 dark:bg-teal-950/35 px-3.5 py-2.5 text-teal-900 dark:text-teal-100'
                 : 'text-slate-600 dark:text-slate-400 border-slate-200/70 dark:border-slate-800/70'
             }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
               {playback.isPlaying && (
                 <span className="inline-flex items-end gap-0.5 h-3 shrink-0" aria-hidden="true">
                   <span className="w-0.5 h-2 bg-teal-600 dark:bg-teal-300 rounded-full animate-bounce" />
@@ -861,23 +1069,58 @@ export default function App() {
                   <span className="w-0.5 h-1.5 bg-teal-600 dark:bg-teal-300 rounded-full animate-bounce [animation-delay:240ms]" />
                 </span>
               )}
-              <span className="truncate font-medium">{notice}</span>
+              <span className="break-words leading-snug font-medium">{notice}</span>
             </div>
-            {playback.isPlaying ? (
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="md:hidden font-mono tabular-nums text-[11px] text-teal-800 dark:text-teal-200">
-                  Vol {volumePct}%
-                </span>
-                <button
-                  type="button"
-                  onClick={handleStopAll}
-                  className="text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline"
-                >
-                  Stop
-                </button>
+
+            {playback.isPlaying || sleepRemainingSec ? (
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
+                <div className="flex items-center gap-1.5">
+                  {playback.isPlaying && playbackRemainingSec !== null && (
+                    <span
+                      data-testid="live-playback-timer"
+                      className="font-mono tabular-nums text-xs font-semibold px-2 py-0.5 rounded-md bg-white/80 dark:bg-slate-900/70 border border-teal-500/30 text-teal-800 dark:text-teal-200 whitespace-nowrap"
+                    >
+                      {formatTime(playbackRemainingSec)}
+                    </span>
+                  )}
+                  {sleepRemainingSec !== null ? (
+                    <button
+                      type="button"
+                      onClick={() => setSleepTimerOpen(true)}
+                      data-testid="live-sleep-timer"
+                      className="inline-flex items-center gap-1 font-mono tabular-nums text-xs font-semibold px-2 py-0.5 rounded-md bg-teal-700/15 dark:bg-teal-300/15 border border-teal-600/35 dark:border-teal-400/35 text-teal-800 dark:text-teal-200 whitespace-nowrap"
+                    >
+                      <Timer className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Sleep {formatTime(sleepRemainingSec)}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSleepTimerOpen(true)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-teal-800 dark:text-teal-200 hover:underline whitespace-nowrap"
+                    >
+                      <Timer className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Timer</span>
+                    </button>
+                  )}
+                </div>
+                {playback.isPlaying && (
+                  <div className="flex items-center gap-2.5">
+                    <span className="md:hidden font-mono tabular-nums text-[11px] text-teal-800 dark:text-teal-200 whitespace-nowrap">
+                      Vol {volumePct}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleStopAll}
+                      className="text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline whitespace-nowrap"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
-              <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500 hidden sm:inline">
+              <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500 hidden sm:inline shrink-0">
                 {storageAvailable ? 'Local storage active' : 'Storage unavailable · export backups'}
               </span>
             )}
@@ -1217,10 +1460,10 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar (< md, 60px tall -> 52 + 60 = 112px < 15% of 844px) */}
+      {/* Mobile Fixed Bottom Navigation Bar (< md, safe-area aware for iPhone Home Indicator) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] pb-safe bg-white/95 dark:bg-[#0D131E]/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800/90 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[60px] pt-1.5 pb-safe bg-white/95 dark:bg-[#0D131E]/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800/90 grid grid-cols-5 items-center"
       >
         {MOBILE_PRIMARY_TABS.map((id) => {
           const mod = NAV_MODULES.find((m) => m.id === id)!;
@@ -1231,14 +1474,14 @@ export default function App() {
               key={id}
               type="button"
               onClick={() => navigate(id)}
-              className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 px-1 transition-colors ${
                 active
                   ? 'text-teal-700 dark:text-teal-300 font-semibold'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Icon className="w-5 h-5" aria-hidden="true" />
-              <span className="text-[10px] leading-none">{mod.shortTitle}</span>
+              <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="text-[11px] leading-none">{mod.shortTitle}</span>
             </button>
           );
         })}
@@ -1247,14 +1490,14 @@ export default function App() {
           type="button"
           onClick={() => setMobileSheetOpen(true)}
           aria-label="More tools and audio settings"
-          className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
+          className={`min-h-[44px] flex flex-col items-center justify-center gap-1 px-1 transition-colors ${
             mobileSheetOpen || !MOBILE_PRIMARY_TABS.includes(activeView)
               ? 'text-teal-700 dark:text-teal-300 font-semibold'
               : 'text-slate-500 dark:text-slate-400'
           }`}
         >
-          <LayoutGrid className="w-5 h-5" aria-hidden="true" />
-          <span className="text-[10px] leading-none">More</span>
+          <LayoutGrid className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span className="text-[11px] leading-none">More</span>
         </button>
       </nav>
 
@@ -1266,7 +1509,7 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-h-[82vh] overflow-y-auto rounded-t-3xl bg-white dark:bg-[#111824] border-t border-slate-200 dark:border-slate-800 p-5 pb-8 space-y-5 animate-sheet-up"
+            className="w-full max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-white dark:bg-[#111824] border-t border-slate-200 dark:border-slate-800 p-5 pb-safe space-y-5 animate-sheet-up"
           >
             <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
 
@@ -1316,7 +1559,7 @@ export default function App() {
                     setZenAccentHex('#2DD4BF');
                     setZenOpen(true);
                   }}
-                  className="min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/45 px-2 py-2 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
+                  className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/45 px-2 py-2 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
                 >
                   <Maximize2 className="w-4 h-4 text-teal-700 dark:text-teal-300" aria-hidden="true" />
                   <span>Zen Mode</span>
@@ -1327,7 +1570,7 @@ export default function App() {
                     setMobileSheetOpen(false);
                     setSleepTimerOpen(true);
                   }}
-                  className="min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/45 px-2 py-2 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
+                  className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/45 px-2 py-2 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
                 >
                   <Timer className="w-4 h-4 text-teal-700 dark:text-teal-300" aria-hidden="true" />
                   <span className={sleepRemainingSec ? 'font-mono tabular-nums' : ''}>
@@ -1340,7 +1583,7 @@ export default function App() {
                     setMobileSheetOpen(false);
                     setHeadphoneCheckOpen(true);
                   }}
-                  className="min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/45 px-2 py-2 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
+                  className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/45 px-2 py-2 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
                 >
                   <Headphones className="w-4 h-4 text-teal-700 dark:text-teal-300" aria-hidden="true" />
                   <span>Stereo L/R</span>
@@ -1349,7 +1592,7 @@ export default function App() {
               <PWAInstallButton compact />
             </div>
 
-            {/* Full Workspace Grid */}
+            {/* Full Workspace Grid (no clipped labels on iPhone) */}
             <div className="grid grid-cols-2 gap-2.5">
               {NAV_MODULES.map((mod) => {
                 const Icon = VIEW_ICONS[mod.id];
@@ -1359,20 +1602,20 @@ export default function App() {
                     key={mod.id}
                     type="button"
                     onClick={() => navigate(mod.id)}
-                    className={`min-h-[48px] flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors ${
+                    className={`min-h-[52px] flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs font-medium leading-snug transition-colors ${
                       active
                         ? 'border-teal-600/60 dark:border-teal-400/60 bg-teal-50/80 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200 font-semibold'
                         : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{mod.title}</span>
+                    <span className="break-words">{mod.title}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="pt-2 pb-4 border-t border-slate-200 dark:border-slate-800">
               <CreatorLinks />
             </div>
           </div>

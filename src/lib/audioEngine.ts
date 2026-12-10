@@ -1,4 +1,9 @@
-import { clamp, encodeWavFromChannels, formatTime } from './audioLogic';
+import {
+  clamp,
+  computeSleepFadeSchedule,
+  encodeWavFromChannels,
+  formatTime,
+} from './audioLogic';
 import type { MixLayer, PlaybackMode } from './types';
 
 interface LiveVoice {
@@ -10,7 +15,12 @@ interface LiveVoice {
 
 export interface EngineCallbacks {
   onStatus: (message: string) => void;
-  onPlaybackChange: (state: { mode: PlaybackMode; label: string; isPlaying: boolean }) => void;
+  onPlaybackChange: (state: {
+    mode: PlaybackMode;
+    label: string;
+    isPlaying: boolean;
+    endTimeMs: number | null;
+  }) => void;
   onSessionComplete: (label: string, seconds: number) => void;
 }
 
@@ -20,10 +30,24 @@ export class FreqNadiAudioEngine {
   private analyser: AnalyserNode | null = null;
   private live: LiveVoice[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private sleepStopTimer: ReturnType<typeof setTimeout> | null = null;
   private epoch = 0;
   private mode: PlaybackMode = 'idle';
   private activeLabel = '';
+  private activeLayers: MixLayer[] = [];
+  private activeOnEnd?: () => void;
+  private playbackEndMs: number | null = null;
+  private playbackDurationSec = 0;
   private masterVolumePct = 8;
+
+  // Sleep timer hardware scheduling state
+  private sleepEndMs: number | null = null;
+  private sleepFadeSec = 15;
+
+  // Background audio keep-alive anchor (iOS Safari / Android Chrome lock-screen persistence)
+  private keepAliveAudio: HTMLAudioElement | null = null;
+  private keepAliveUrl: string | null = null;
+  private visibilityListenerBound = false;
 
   private micStream: MediaStream | null = null;
   private micNode: MediaStreamAudioSourceNode | null = null;
@@ -36,6 +60,7 @@ export class FreqNadiAudioEngine {
 
   constructor(callbacks: EngineCallbacks) {
     this.callbacks = callbacks;
+    this.bindVisibilityRecovery();
   }
 
   public setCallbacks(callbacks: EngineCallbacks) {
@@ -48,6 +73,10 @@ export class FreqNadiAudioEngine {
 
   public getLabMode(): 'output' | 'mic' {
     return this.labMode;
+  }
+
+  public getPlaybackEndMs(): number | null {
+    return this.playbackEndMs;
   }
 
   public getSampleRate(): number {
@@ -70,14 +99,147 @@ export class FreqNadiAudioEngine {
     return (this.masterVolumePct / 100) * 0.12;
   }
 
+  private bindVisibilityRecovery() {
+    if (this.visibilityListenerBound || typeof document === 'undefined') return;
+    this.visibilityListenerBound = true;
+    document.addEventListener('visibilitychange', () => {
+      this.syncPlaybackClock();
+      if (this.mode !== 'idle') {
+        this.resumeIfInterrupted();
+      }
+    });
+  }
+
+  private configureAudioSession() {
+    if (typeof navigator === 'undefined') return;
+    try {
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession && nav.audioSession.type !== 'playback') {
+        nav.audioSession.type = 'playback';
+      }
+    } catch {
+      // Unsupported browser or restricted context
+    }
+  }
+
+  private ensureKeepAliveAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!this.keepAliveAudio) {
+      try {
+        // Generate a tiny 2-second near-silent stereo PCM WAV so iOS/Android keep the media session alive in background
+        const sampleRate = 8000;
+        const len = sampleRate * 2;
+        const left = new Float32Array(len);
+        const right = new Float32Array(len);
+        const wav = encodeWavFromChannels([left, right], sampleRate);
+        const blob = new Blob([wav], { type: 'audio/wav' });
+        this.keepAliveUrl = URL.createObjectURL(blob);
+
+        const audio = new Audio(this.keepAliveUrl);
+        audio.loop = true;
+        audio.preload = 'auto';
+        audio.volume = 0.01;
+        audio.setAttribute('playsinline', 'true');
+        audio.setAttribute('webkit-playsinline', 'true');
+        this.keepAliveAudio = audio;
+      } catch {
+        return null;
+      }
+    }
+    return this.keepAliveAudio;
+  }
+
+  private startBackgroundAnchor(label: string) {
+    this.configureAudioSession();
+    const audio = this.ensureKeepAliveAudio();
+    if (audio) {
+      try {
+        if (audio.paused) {
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              // Autoplay blocked outside direct gesture; Web Audio still runs
+            });
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        if (typeof MediaMetadata !== 'undefined') {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: label || 'FreqNadi Sound Session',
+            artist: 'namanmic FreqNadi',
+            album: 'Local Sound & Chakra Sanctuary',
+          });
+        }
+        navigator.mediaSession.playbackState = 'playing';
+        navigator.mediaSession.setActionHandler('stop', () => {
+          this.stopSound(true);
+        });
+        navigator.mediaSession.setActionHandler('pause', () => {
+          this.stopSound(true);
+        });
+      } catch {
+        // ignore unsupported mediaSession actions
+      }
+    }
+  }
+
+  private stopBackgroundAnchor() {
+    if (this.keepAliveAudio) {
+      try {
+        this.keepAliveAudio.pause();
+        this.keepAliveAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'none';
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private resumeIfInterrupted() {
+    if (!this.ctx || this.mode === 'idle') return;
+    if (this.playbackEndMs !== null && Date.now() >= this.playbackEndMs) return;
+    const state = this.ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      this.ctx.resume().catch(() => {
+        // ignore if OS blocks resume until next user interaction
+      });
+    }
+    if (this.keepAliveAudio && this.keepAliveAudio.paused) {
+      const p = this.keepAliveAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // ignore
+        });
+      }
+    }
+  }
+
   public setMasterVolume(pct: number) {
     this.masterVolumePct = clamp(pct, 0, 100);
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.volumeGain(), this.ctx.currentTime, 0.035);
+      const t = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(t);
+      this.master.gain.setTargetAtTime(this.volumeGain(), t, 0.035);
+      if (this.sleepEndMs !== null && this.mode !== 'idle') {
+        this.applyHardwareSleepFade();
+      }
     }
   }
 
   public async ensureContext(): Promise<AudioContext> {
+    this.configureAudioSession();
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -89,11 +251,136 @@ export class FreqNadiAudioEngine {
       this.analyser.fftSize = 8192;
       this.master.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
+
+      this.ctx.onstatechange = () => {
+        if (this.mode !== 'idle') {
+          this.resumeIfInterrupted();
+        }
+      };
     }
-    if (this.ctx.state === 'suspended') {
+    const state = this.ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
       await this.ctx.resume();
     }
     return this.ctx;
+  }
+
+  public syncPlaybackClock() {
+    if (this.mode === 'idle') return;
+    const now = Date.now();
+    if (this.sleepEndMs !== null && now >= this.sleepEndMs) {
+      this.sleepEndMs = null;
+      this.stopSound(false);
+      this.restoreMasterGain();
+      this.callbacks.onStatus('Sleep timer complete. Playback faded out gently.');
+      return;
+    }
+    if (this.playbackEndMs !== null && now >= this.playbackEndMs) {
+      const finishedLabel = this.activeLabel;
+      const finishedSec = this.playbackDurationSec;
+      const onEnd = this.activeOnEnd;
+      this.stopSound(false);
+      if (onEnd) {
+        onEnd();
+      } else if (finishedLabel && finishedSec > 0) {
+        this.callbacks.onSessionComplete(finishedLabel, finishedSec);
+      }
+    }
+  }
+
+  private restoreMasterGain() {
+    if (this.ctx && this.master) {
+      const t = this.ctx.currentTime;
+      try {
+        this.master.gain.cancelScheduledValues(t);
+        this.master.gain.setValueAtTime(this.volumeGain(), t);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private applyHardwareSleepFade() {
+    if (this.sleepStopTimer) {
+      clearTimeout(this.sleepStopTimer);
+      this.sleepStopTimer = null;
+    }
+    if (this.sleepEndMs === null || !this.ctx || !this.master || this.live.length === 0) {
+      return;
+    }
+
+    const sched = computeSleepFadeSchedule(this.sleepEndMs, this.sleepFadeSec, Date.now());
+    if (sched.isExpired) {
+      this.sleepEndMs = null;
+      this.stopSound(false);
+      this.restoreMasterGain();
+      this.callbacks.onStatus('Sleep timer complete. Playback faded out gently.');
+      return;
+    }
+
+    const t = this.ctx.currentTime;
+    const baseGain = Math.max(0.0002, this.volumeGain());
+    const fadeStart = t + sched.fadeDelaySec;
+    const fadeEnd = t + sched.remainingSec;
+
+    try {
+      this.master.gain.cancelScheduledValues(t);
+      if (sched.fadeDelaySec > 0.05) {
+        this.master.gain.setValueAtTime(baseGain, t);
+        this.master.gain.setValueAtTime(baseGain, fadeStart);
+      } else {
+        const currentRatio = sched.remainingSec / Math.max(1, this.sleepFadeSec);
+        this.master.gain.setValueAtTime(Math.max(0.0002, baseGain * clamp(currentRatio, 0.05, 1)), t);
+      }
+      this.master.gain.linearRampToValueAtTime(0.0001, fadeEnd);
+    } catch {
+      // ignore
+    }
+
+    const token = this.epoch;
+    this.sleepStopTimer = setTimeout(() => {
+      if (token !== this.epoch) return;
+      if (this.sleepEndMs !== null && Date.now() + 250 >= this.sleepEndMs) {
+        this.sleepEndMs = null;
+        this.stopSound(false);
+        this.restoreMasterGain();
+        this.callbacks.onStatus('Sleep timer complete. Playback faded out gently.');
+      }
+    }, Math.ceil(sched.remainingSec * 1000) + 120);
+  }
+
+  public scheduleSleepFade(endTimeMs: number, fadeSeconds = 15) {
+    this.sleepEndMs = endTimeMs;
+    this.sleepFadeSec = clamp(fadeSeconds, 5, 60);
+
+    // If a session or mix is playing and ends before the sleep timer, seamlessly extend it so the sound lasts until sleep fade-out!
+    if (
+      (this.mode === 'session' || this.mode === 'mix') &&
+      this.activeLayers.length > 0 &&
+      this.playbackEndMs !== null &&
+      endTimeMs > this.playbackEndMs + 1500
+    ) {
+      const targetSec = clamp(Math.ceil((endTimeMs - Date.now()) / 1000), 10, 180 * 60);
+      void this.playLayers(
+        this.activeLayers,
+        targetSec,
+        this.activeLabel,
+        this.mode,
+        this.activeOnEnd,
+      );
+      return;
+    }
+
+    this.applyHardwareSleepFade();
+  }
+
+  public cancelSleepFade() {
+    this.sleepEndMs = null;
+    if (this.sleepStopTimer) {
+      clearTimeout(this.sleepStopTimer);
+      this.sleepStopTimer = null;
+    }
+    this.restoreMasterGain();
   }
 
   public stopSound(announce = true) {
@@ -101,6 +388,10 @@ export class FreqNadiAudioEngine {
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
+    }
+    if (this.sleepStopTimer) {
+      clearTimeout(this.sleepStopTimer);
+      this.sleepStopTimer = null;
     }
     if (this.ctx) {
       const t = this.ctx.currentTime;
@@ -128,41 +419,31 @@ export class FreqNadiAudioEngine {
           // ignore
         }
       }
+      this.restoreMasterGain();
     }
+    this.stopBackgroundAnchor();
     this.live = [];
+    this.activeLayers = [];
+    this.activeOnEnd = undefined;
+    this.playbackEndMs = null;
+    this.playbackDurationSec = 0;
     this.mode = 'idle';
     this.activeLabel = '';
-    this.callbacks.onPlaybackChange({ mode: 'idle', label: '', isPlaying: false });
+    this.callbacks.onPlaybackChange({
+      mode: 'idle',
+      label: '',
+      isPlaying: false,
+      endTimeMs: null,
+    });
     if (announce) {
       this.callbacks.onStatus('Playback stopped.');
     }
   }
 
   public fadeOutAndStop(fadeSeconds = 12) {
-    if (!this.ctx || !this.master || this.live.length === 0) {
-      this.stopSound(false);
-      return;
-    }
     const dur = clamp(fadeSeconds, 2, 45);
-    const t = this.ctx.currentTime;
-    const token = this.epoch;
-    try {
-      this.master.gain.cancelScheduledValues(t);
-      this.master.gain.setValueAtTime(this.master.gain.value, t);
-      this.master.gain.linearRampToValueAtTime(0.0001, t + dur);
-    } catch {
-      // ignore
-    }
+    this.scheduleSleepFade(Date.now() + dur * 1000, dur);
     this.callbacks.onStatus(`Sleep timer: gently fading out (${Math.round(dur)}s)...`);
-    setTimeout(() => {
-      if (token !== this.epoch) return;
-      this.stopSound(false);
-      if (this.ctx && this.master) {
-        this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.master.gain.setValueAtTime(this.volumeGain(), this.ctx.currentTime);
-      }
-      this.callbacks.onStatus('Sleep timer complete. Playback faded out gently.');
-    }, dur * 1000 + 80);
   }
 
   public async playStereoCheck(
@@ -431,34 +712,63 @@ export class FreqNadiAudioEngine {
     kind: PlaybackMode = 'session',
     onEnd?: () => void,
   ): Promise<void> {
+    // Start keep-alive <audio> synchronously inside user gesture before any await!
+    this.startBackgroundAnchor(label);
     this.stopSound(false);
+    // Re-engage anchor immediately after stopSound resets state
+    this.startBackgroundAnchor(label);
+
     const token = this.epoch;
     try {
       const c = await this.ensureContext();
       if (token !== this.epoch || !this.master) return;
+
+      // If a sleep timer is already active and user starts a session/mix, cover the sleep timer duration
+      let effectiveSeconds = seconds;
+      if (
+        (kind === 'session' || kind === 'mix') &&
+        this.sleepEndMs !== null &&
+        this.sleepEndMs > Date.now() + 2000
+      ) {
+        const sleepRemSec = Math.ceil((this.sleepEndMs - Date.now()) / 1000);
+        effectiveSeconds = Math.max(seconds, sleepRemSec);
+      }
+
       const t = c.currentTime + 0.035;
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -12;
       comp.ratio.value = 12;
       comp.connect(this.master);
       const norm = 1 / Math.max(1, layers.length);
-      this.live = layers.map((p) => this.buildLayerGraph(c, comp, p, t, seconds, norm));
+      this.live = layers.map((p) => this.buildLayerGraph(c, comp, p, t, effectiveSeconds, norm));
       if (this.live.length > 0) {
         this.live[0].all.push(comp);
       }
+
       this.mode = kind;
       this.activeLabel = label;
-      this.callbacks.onPlaybackChange({ mode: kind, label, isPlaying: true });
-      this.callbacks.onStatus(`Playing ${label} · ${formatTime(seconds)}`);
+      this.activeLayers = layers.map((l) => ({ ...l }));
+      this.activeOnEnd = onEnd;
+      this.playbackDurationSec = effectiveSeconds;
+      this.playbackEndMs = Date.now() + Math.round(effectiveSeconds * 1000);
+
+      this.restoreMasterGain();
+      if (this.sleepEndMs !== null) {
+        this.applyHardwareSleepFade();
+      }
+
+      this.callbacks.onPlaybackChange({
+        mode: kind,
+        label,
+        isPlaying: true,
+        endTimeMs: this.playbackEndMs,
+      });
+      this.callbacks.onStatus(`Playing ${label}`);
+
       this.timer = setTimeout(() => {
         if (token !== this.epoch) return;
-        this.stopSound(false);
-        if (onEnd) {
-          onEnd();
-        } else {
-          this.callbacks.onSessionComplete(label, seconds);
-        }
-      }, seconds * 1000 + 80);
+        this.syncPlaybackClock();
+      }, effectiveSeconds * 1000 + 120);
     } catch (e) {
       this.stopSound(false);
       const msg = e instanceof Error ? e.message : String(e);
@@ -500,7 +810,9 @@ export class FreqNadiAudioEngine {
   }
 
   public async playEncodedSequence(freqs: number[], symbolSec: number): Promise<void> {
+    this.startBackgroundAnchor(`Text sonification (${freqs.length} symbols)`);
     this.stopSound(false);
+    this.startBackgroundAnchor(`Text sonification (${freqs.length} symbols)`);
     const token = this.epoch;
     try {
       const c = await this.ensureContext();
@@ -532,20 +844,24 @@ export class FreqNadiAudioEngine {
       if (this.live.length > 0) {
         this.live[0].all.push(comp);
       }
+      const totalSec = freqs.length * symbolSec;
       this.mode = 'text';
       this.activeLabel = `Text sonification (${freqs.length} symbols)`;
+      this.playbackDurationSec = totalSec;
+      this.playbackEndMs = Date.now() + Math.round(totalSec * 1000);
       this.callbacks.onPlaybackChange({
         mode: 'text',
         label: this.activeLabel,
         isPlaying: true,
+        endTimeMs: this.playbackEndMs,
       });
-      this.callbacks.onStatus(`Playing ${freqs.length} encoded symbols.`);
+      this.callbacks.onStatus(`Playing ${freqs.length} encoded symbols (${formatTime(totalSec)})`);
       this.timer = setTimeout(() => {
         if (token === this.epoch) {
           this.stopSound(false);
           this.callbacks.onStatus('Text playback complete.');
         }
-      }, freqs.length * symbolSec * 1000 + 100);
+      }, totalSec * 1000 + 120);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       this.callbacks.onStatus(`Audio error: ${msg}`);
@@ -636,7 +952,9 @@ export class FreqNadiAudioEngine {
     if (!this.loadedBuffer) {
       throw new Error('Choose an audio file first.');
     }
+    this.startBackgroundAnchor('Local audio playback');
     this.stopSound(false);
+    this.startBackgroundAnchor('Local audio playback');
     const token = this.epoch;
     const c = await this.ensureContext();
     if (token !== this.epoch || !this.master) return;
@@ -654,10 +972,13 @@ export class FreqNadiAudioEngine {
     this.live = [{ g, nodes: [n], all: [n, g] }];
     this.mode = 'file';
     this.activeLabel = 'Local audio playback';
+    this.playbackDurationSec = dur;
+    this.playbackEndMs = Date.now() + Math.round(dur * 1000);
     this.callbacks.onPlaybackChange({
       mode: 'file',
       label: 'Local audio playback',
       isPlaying: true,
+      endTimeMs: this.playbackEndMs,
     });
     this.timer = setTimeout(() => {
       if (token === this.epoch) this.stopSound(true);

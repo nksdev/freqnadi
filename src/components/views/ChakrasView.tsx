@@ -100,7 +100,7 @@ export function ChakrasView({
   return (
     <div className="space-y-6">
       {/* Hero Banner with Bespoke Seven Chakras Illustration */}
-      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-6 sm:p-8">
+      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-4 sm:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           <div className="lg:col-span-7 flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
@@ -123,14 +123,14 @@ export function ChakrasView({
                 <div
                   role="tablist"
                   aria-label="Chakra frequency mapping"
-                  className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800"
+                  className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={mapping === 'solfeggio'}
                     onClick={() => setMapping('solfeggio')}
-                    className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    className={`min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-center leading-tight transition-colors ${
                       mapping === 'solfeggio'
                         ? 'bg-white dark:bg-[#182232] text-teal-800 dark:text-teal-200 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -143,7 +143,7 @@ export function ChakrasView({
                     role="tab"
                     aria-selected={mapping === 'note'}
                     onClick={() => setMapping('note')}
-                    className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    className={`min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-center leading-tight transition-colors ${
                       mapping === 'note'
                         ? 'bg-white dark:bg-[#182232] text-teal-800 dark:text-teal-200 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -154,8 +154,8 @@ export function ChakrasView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
+                <div className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                   {JOURNEY_DURATIONS.map((m) => (
                     <button
                       key={m}
@@ -175,9 +175,9 @@ export function ChakrasView({
                 <button
                   type="button"
                   onClick={handleStartJourney}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-teal-700 dark:bg-teal-300 px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:bg-teal-800 dark:hover:bg-teal-200 transition-colors whitespace-nowrap"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 dark:bg-teal-300 px-4 sm:px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:bg-teal-800 dark:hover:bg-teal-200 transition-colors text-center"
                 >
-                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Start 7-Chakra Journey ({journeyMinutes * 7} min)</span>
                 </button>
               </div>
@@ -227,20 +227,20 @@ export function ChakrasView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedId(item.id)}
-                  className={`shrink-0 lg:w-full min-h-[64px] text-left rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors ${
+                  className={`shrink-0 w-[236px] lg:w-full min-h-[64px] text-left rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors ${
                     active
                       ? 'border-teal-600/60 dark:border-teal-400/60 bg-teal-50/70 dark:bg-teal-950/40'
                       : 'border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50'
                   }`}
                 >
-                  <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     <span
                       className="w-3 h-3 rounded-full shrink-0 mt-1"
                       style={{ backgroundColor: item.accentHex }}
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap flex items-center gap-1.5">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug flex items-center gap-1.5 flex-wrap">
                         <span>
                           {item.order}. {item.sanskrit}{' '}
                           <span className="font-normal text-slate-500 dark:text-slate-400">
@@ -254,7 +254,7 @@ export function ChakrasView({
                           />
                         )}
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[200px] lg:max-w-[240px]">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                         {item.bestFor}
                       </div>
                     </div>
@@ -271,7 +271,7 @@ export function ChakrasView({
         {/* Active Chakra Inspector & Player */}
         <section
           key={chakra.id}
-          className="lg:col-span-7 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-6 sm:p-7 space-y-5 animate-view-enter"
+          className="lg:col-span-7 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-4 sm:p-7 space-y-5 animate-view-enter"
         >
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1.5">
@@ -393,8 +393,8 @@ export function ChakrasView({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="w-32 block text-xs font-medium text-slate-600 dark:text-slate-400">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-2.5 sm:gap-3">
+              <label className="col-span-2 sm:w-32 block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Duration (min)
                 <input
                   type="number"
@@ -410,27 +410,27 @@ export function ChakrasView({
               <button
                 type="button"
                 onClick={handlePlaySelected}
-                className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 dark:bg-teal-300 px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:bg-teal-800 dark:hover:bg-teal-200 transition-colors whitespace-nowrap"
+                className="col-span-2 sm:flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 dark:bg-teal-300 px-4 sm:px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:bg-teal-800 dark:hover:bg-teal-200 transition-colors"
               >
-                <Play className="w-4 h-4" aria-hidden="true" />
+                <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Play {chakra.sanskrit}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleAddSelectedToMix}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60 transition-colors whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60 transition-colors"
               >
-                <Plus className="w-4 h-4" aria-hidden="true" />
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Add to mixer</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onOpenZen(chakra.accentHex)}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60 transition-colors whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60 transition-colors"
               >
-                <Maximize2 className="w-4 h-4 text-teal-700 dark:text-teal-300" aria-hidden="true" />
+                <Maximize2 className="w-4 h-4 shrink-0 text-teal-700 dark:text-teal-300" aria-hidden="true" />
                 <span>Zen Mode</span>
               </button>
             </div>

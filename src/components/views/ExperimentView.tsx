@@ -241,7 +241,7 @@ export function ExperimentView({ tests, onLogTest, onNotify }: ExperimentViewPro
       {/* Condition Label & History */}
       <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <label className="flex-1 min-w-[220px] block text-xs font-medium text-slate-600 dark:text-slate-400">
+          <label className="w-full sm:w-auto sm:flex-1 sm:min-w-[220px] block text-xs font-medium text-slate-600 dark:text-slate-400">
             Test condition label (e.g. Silence / 432 Hz / Pink noise)
             <input
               type="text"

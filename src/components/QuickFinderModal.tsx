@@ -65,11 +65,11 @@ export function QuickFinderModal({
       aria-modal="true"
       aria-label="Quick finder"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-start justify-center p-4 sm:pt-16 animate-fade-in"
+      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-start justify-center p-4 pt-safe-modal sm:pt-16 animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#111824] shadow-2xl overflow-hidden flex flex-col max-h-[82vh] animate-dialog-pop"
+        className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#111824] shadow-2xl overflow-hidden flex flex-col max-h-[84dvh] animate-dialog-pop"
       >
         {/* Search Input Header */}
         <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
@@ -198,13 +198,13 @@ export function QuickFinderModal({
                           }}
                           className="min-w-0 flex-1 text-left group"
                         >
-                          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors truncate">
+                          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors break-words">
                             {p.name}{' '}
                             <span className="font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
                               · {labelHz(p)}
                             </span>
                           </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                          <div className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 sm:truncate">
                             {p.useSummary}
                           </div>
                         </button>

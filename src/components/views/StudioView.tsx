@@ -139,14 +139,14 @@ export function StudioView({
         <div
           role="tablist"
           aria-label="Studio workspace mode"
-          className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 self-start sm:self-auto"
+          className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 self-start sm:self-auto"
         >
           <button
             type="button"
             role="tab"
             aria-selected={studioTab === 'presets'}
             onClick={() => setStudioTab('presets')}
-            className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] px-2.5 sm:px-4 py-1.5 rounded-lg text-xs font-semibold text-center leading-tight transition-colors ${
               studioTab === 'presets'
                 ? 'bg-white dark:bg-[#182232] text-teal-800 dark:text-teal-200 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -159,13 +159,13 @@ export function StudioView({
             role="tab"
             aria-selected={studioTab === 'custom'}
             onClick={() => setStudioTab('custom')}
-            className={`min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-xs font-semibold text-center leading-tight transition-colors ${
               studioTab === 'custom'
                 ? 'bg-white dark:bg-[#182232] text-teal-800 dark:text-teal-200 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5" aria-hidden="true" />
+            <Sliders className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Custom Signal Synth</span>
           </button>
         </div>
@@ -267,7 +267,7 @@ export function StudioView({
 
           {/* Main Split: Preset Browser + Inspector */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <section className="lg:col-span-7 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-5 sm:p-6 space-y-4">
+            <section className="lg:col-span-7 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-4 sm:p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="sm:col-span-2 block text-xs font-medium text-slate-600 dark:text-slate-400">
                   Search sounds or uses
@@ -320,7 +320,7 @@ export function StudioView({
                       <div
                         key={p.id}
                         role="listitem"
-                        className={`py-3 px-2.5 flex items-center justify-between gap-3 rounded-xl transition-colors ${
+                        className={`py-3 px-2 sm:px-2.5 flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 rounded-xl transition-colors ${
                           active
                             ? 'bg-teal-50/85 dark:bg-teal-950/40'
                             : 'hover:bg-slate-50 dark:hover:bg-slate-900/40'
@@ -332,14 +332,14 @@ export function StudioView({
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">
                               {p.name}
                             </span>
                             <span className="text-xs text-teal-700 dark:text-teal-300 font-mono tabular-nums">
                               {labelHz(p)}
                             </span>
                           </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                          <div className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 sm:truncate mt-0.5 leading-snug">
                             {p.useSummary}
                           </div>
                         </button>
@@ -398,16 +398,16 @@ export function StudioView({
             </section>
 
             {/* Selected Sound Inspector */}
-            <section className="lg:col-span-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-5 sm:p-6 space-y-4 lg:sticky lg:top-20">
+            <section className="lg:col-span-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-4 sm:p-6 space-y-4 lg:sticky lg:top-20">
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-1 min-w-0">
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     Selected sound · {selectedPreset.cat}
                   </div>
-                  <div className="text-4xl sm:text-5xl font-mono font-light tracking-tight tabular-nums text-teal-700 dark:text-teal-300">
+                  <div className="text-2xl sm:text-4xl lg:text-5xl font-mono font-light tracking-tight tabular-nums text-teal-700 dark:text-teal-300 break-words">
                     {labelHz(selectedPreset)}
                   </div>
-                  <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 pt-1">
+                  <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 pt-1 break-words">
                     {selectedPreset.name}
                   </h3>
                 </div>

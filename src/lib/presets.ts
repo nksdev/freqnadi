@@ -32,12 +32,18 @@ export const SOCIAL_LINKS = {
   linkedinUrl: 'https://www.linkedin.com/in/namanmic/',
 } as const;
 
+const BASE_URL =
+  typeof import.meta !== 'undefined' &&
+  (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL
+    ? (import.meta as { env?: { BASE_URL?: string } }).env!.BASE_URL!
+    : '/';
+
 export const ILLUSTRATIONS = {
-  heroWaves: '/src/assets/images/hero_acoustic_waves_1796925450658.jpg',
-  meditationLotus: '/src/assets/images/meditation_breath_lotus_1796925451586.jpg',
-  labCymatics: '/src/assets/images/acoustic_lab_cymatics_1796925451007.jpg',
-  discoveryPrism: '/src/assets/images/discovery_sound_prism_1796925452230.jpg',
-  sevenChakras: '/src/assets/images/seven_chakras_alignment_1796926521305.jpg',
+  heroWaves: `${BASE_URL}src/assets/images/hero_acoustic_waves_1796925450658.jpg`,
+  meditationLotus: `${BASE_URL}src/assets/images/meditation_breath_lotus_1796925451586.jpg`,
+  labCymatics: `${BASE_URL}src/assets/images/acoustic_lab_cymatics_1796925451007.jpg`,
+  discoveryPrism: `${BASE_URL}src/assets/images/discovery_sound_prism_1796925452230.jpg`,
+  sevenChakras: `${BASE_URL}src/assets/images/seven_chakras_alignment_1796926521305.jpg`,
 } as const;
 
 export interface ChakraSpec {

@@ -44,11 +44,11 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
           aria-modal="true"
           aria-label="Install FreqNadi offline"
           onClick={() => setShowGuide(false)}
-          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 pt-safe-modal pb-safe animate-fade-in"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111824] p-6 shadow-2xl space-y-4 animate-dialog-pop"
+            className="w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111824] p-5 sm:p-6 shadow-2xl space-y-4 animate-dialog-pop"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">

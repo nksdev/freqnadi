@@ -37,11 +37,11 @@ export function HeadphoneCheckModal({ open, onClose, engine }: HeadphoneCheckMod
       aria-modal="true"
       aria-label="Headphone stereo and comfort check"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 pt-safe-modal pb-safe animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111824] p-6 shadow-2xl space-y-5 max-h-[88vh] overflow-y-auto custom-scroll animate-dialog-pop"
+        className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111824] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[85dvh] overflow-y-auto custom-scroll animate-dialog-pop"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">

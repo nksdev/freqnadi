@@ -233,7 +233,7 @@ export function ZenModeOverlay({
       />
 
       {/* Top Minimal Header */}
-      <div className="relative z-10 flex items-center justify-between gap-3 px-5 sm:px-8 pt-5">
+      <div className="relative z-10 flex items-center justify-between gap-3 px-4 sm:px-8 pt-[max(1.25rem,env(safe-area-inset-top))]">
         <div className="space-y-0.5 min-w-0">
           <div className="text-xs font-medium text-teal-300/90">
             namanmic FreqNadi · Zen Visual Mode
@@ -281,11 +281,11 @@ export function ZenModeOverlay({
       </div>
 
       {/* Bottom Minimal Floating Controls */}
-      <div className="relative z-10 px-4 sm:px-8 pb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative z-10 px-4 sm:px-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
         <div
           role="tablist"
           aria-label="Zen visual style"
-          className="inline-flex p-1 rounded-xl bg-white/10 backdrop-blur-md border border-white/15"
+          className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex p-1 rounded-xl bg-white/10 backdrop-blur-md border border-white/15"
         >
           {(
             [
@@ -300,7 +300,7 @@ export function ZenModeOverlay({
               role="tab"
               aria-selected={visualMode === mode.id}
               onClick={() => setVisualMode(mode.id)}
-              className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`min-h-[38px] px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold text-center leading-tight transition-colors ${
                 visualMode === mode.id
                   ? 'bg-teal-300 text-slate-950'
                   : 'text-slate-200 hover:text-white'
@@ -311,7 +311,7 @@ export function ZenModeOverlay({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl px-3.5 py-2">
+        <div className="w-full sm:w-auto flex flex-wrap items-center justify-between gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl px-3.5 py-2">
           <label className="flex items-center gap-2 text-xs text-slate-200">
             <Volume2 className="w-4 h-4 text-teal-300 shrink-0" aria-hidden="true" />
             <input

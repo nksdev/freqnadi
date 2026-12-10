@@ -680,4 +680,43 @@ export function decodeSharePayload(token: string): import('./types').SharePayloa
   }
 }
 
+export function computeRemainingSeconds(endTimeMs: number | null, nowMs: number = Date.now()): number {
+  if (endTimeMs === null || !Number.isFinite(endTimeMs)) return 0;
+  const diffMs = endTimeMs - nowMs;
+  if (diffMs <= 0) return 0;
+  return Math.ceil(diffMs / 1000);
+}
+
+export interface SleepFadeSchedule {
+  remainingSec: number;
+  fadeDelaySec: number;
+  fadeDurationSec: number;
+  isExpired: boolean;
+}
+
+export function computeSleepFadeSchedule(
+  endTimeMs: number,
+  fadeSeconds: number,
+  nowMs: number = Date.now(),
+): SleepFadeSchedule {
+  const remainingSec = Math.max(0, (endTimeMs - nowMs) / 1000);
+  if (remainingSec <= 0.05) {
+    return {
+      remainingSec: 0,
+      fadeDelaySec: 0,
+      fadeDurationSec: 0,
+      isExpired: true,
+    };
+  }
+  const safeFade = clamp(fadeSeconds, 1, 60);
+  const fadeDurationSec = Math.min(safeFade, remainingSec);
+  const fadeDelaySec = Math.max(0, remainingSec - fadeDurationSec);
+  return {
+    remainingSec,
+    fadeDelaySec,
+    fadeDurationSec,
+    isExpired: false,
+  };
+}
+
 

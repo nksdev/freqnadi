@@ -189,14 +189,14 @@ export function HomeView({
   return (
     <div className="space-y-8">
       {/* Hero Section with Instant Quick Search */}
-      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-6 sm:p-8 lg:p-9">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
+      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-4 sm:p-8 lg:p-9">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 items-stretch">
           <div className="lg:col-span-7 flex flex-col justify-between space-y-5">
-            <div className="space-y-3.5">
+            <div className="space-y-3">
               <p className="text-xs font-medium tracking-wider text-teal-700 dark:text-teal-300">
                 Private Local Sound &amp; Chakra Sanctuary · Sound / Self / Science
               </p>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.08] text-balance">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.1] text-balance">
                 Discover your own frequency.
               </h1>
               <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-400 max-w-xl">
@@ -211,15 +211,15 @@ export function HomeView({
               <button
                 type="button"
                 onClick={onOpenQuickFinder}
-                className="w-full max-w-lg min-h-[48px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/70 hover:border-teal-600/60 dark:hover:border-teal-400/60 px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-colors group"
+                className="w-full max-w-lg min-h-[48px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/70 hover:border-teal-600/60 dark:hover:border-teal-400/60 px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors group"
               >
-                <span className="inline-flex items-center gap-2.5 text-sm text-slate-500 dark:text-slate-400 truncate">
+                <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 min-w-0">
                   <Search
                     className="w-4 h-4 text-teal-700 dark:text-teal-300 shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="truncate">
-                    Search any chakra, sound, or goal (e.g. sleep, focus, heart, rain)...
+                  <span className="leading-snug">
+                    Search any chakra, sound, or mood (sleep, focus, rain)...
                   </span>
                 </span>
                 <span className="hidden sm:inline font-mono text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
@@ -227,26 +227,26 @@ export function HomeView({
                 </span>
               </button>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
                   onClick={() => onNavigate('chakras')}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-teal-700 dark:bg-teal-300 px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:bg-teal-800 dark:hover:bg-teal-200 transition-colors whitespace-nowrap"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 dark:bg-teal-300 px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:bg-teal-800 dark:hover:bg-teal-200 transition-colors"
                 >
-                  <Orbit className="w-4 h-4" aria-hidden="true" />
+                  <Orbit className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Explore Seven Chakras</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('studio')}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors whitespace-nowrap"
+                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
                 >
                   <span>Browse 65 Sounds</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('discovery')}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors whitespace-nowrap"
+                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-teal-600/60 dark:hover:border-teal-400/60 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
                 >
                   <span>Blind Discovery</span>
                 </button>
@@ -606,42 +606,54 @@ export function HomeView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div
           aria-label="Workspace statistics"
-          className="lg:col-span-5 grid grid-cols-3 gap-3"
+          className="lg:col-span-5 grid grid-cols-3 gap-2.5 sm:gap-3"
         >
           <button
             type="button"
             onClick={() => onNavigate('profile')}
-            className="text-left rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-4 hover:border-teal-600/50 dark:hover:border-teal-400/50 transition-colors flex flex-col justify-between gap-2"
+            className="text-left rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-3 sm:p-4 hover:border-teal-600/50 dark:hover:border-teal-400/50 transition-colors flex flex-col justify-between gap-1.5 sm:gap-2"
           >
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Rated trials</p>
-            <p className="text-2xl sm:text-3xl font-mono font-semibold tabular-nums text-teal-700 dark:text-teal-300">
+            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+              Rated trials
+            </p>
+            <p className="text-xl sm:text-3xl font-mono font-semibold tabular-nums text-teal-700 dark:text-teal-300">
               {db.ratings.length}
             </p>
-            <span className="text-xs font-medium text-teal-700 dark:text-teal-300">Profile →</span>
+            <span className="text-[11px] sm:text-xs font-medium text-teal-700 dark:text-teal-300">
+              Profile →
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('studio')}
-            className="text-left rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-4 hover:border-teal-600/50 dark:hover:border-teal-400/50 transition-colors flex flex-col justify-between gap-2"
+            className="text-left rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-3 sm:p-4 hover:border-teal-600/50 dark:hover:border-teal-400/50 transition-colors flex flex-col justify-between gap-1.5 sm:gap-2"
           >
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Presets</p>
-            <p className="text-2xl sm:text-3xl font-mono font-semibold tabular-nums text-teal-700 dark:text-teal-300">
+            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+              Presets
+            </p>
+            <p className="text-xl sm:text-3xl font-mono font-semibold tabular-nums text-teal-700 dark:text-teal-300">
               {PRESETS.length}
             </p>
-            <span className="text-xs font-medium text-teal-700 dark:text-teal-300">Studio →</span>
+            <span className="text-[11px] sm:text-xs font-medium text-teal-700 dark:text-teal-300">
+              Studio →
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('journal')}
-            className="text-left rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-4 hover:border-teal-600/50 dark:hover:border-teal-400/50 transition-colors flex flex-col justify-between gap-2"
+            className="text-left rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111824] p-3 sm:p-4 hover:border-teal-600/50 dark:hover:border-teal-400/50 transition-colors flex flex-col justify-between gap-1.5 sm:gap-2"
           >
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Sessions</p>
-            <p className="text-2xl sm:text-3xl font-mono font-semibold tabular-nums text-teal-700 dark:text-teal-300">
+            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+              Sessions
+            </p>
+            <p className="text-xl sm:text-3xl font-mono font-semibold tabular-nums text-teal-700 dark:text-teal-300">
               {db.sessions.length}
             </p>
-            <span className="text-xs font-medium text-teal-700 dark:text-teal-300">Journal →</span>
+            <span className="text-[11px] sm:text-xs font-medium text-teal-700 dark:text-teal-300">
+              Journal →
+            </span>
           </button>
         </div>
 

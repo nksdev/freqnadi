@@ -11,7 +11,7 @@ interface SleepTimerModalProps {
   onCancelTimer: () => void;
 }
 
-const PRESET_MINUTES = [5, 15, 30, 45, 60] as const;
+const PRESET_MINUTES = [1, 5, 15, 30, 45, 60] as const;
 const FADE_OPTIONS = [10, 20, 30] as const;
 
 export function SleepTimerModal({
@@ -35,11 +35,11 @@ export function SleepTimerModal({
       aria-modal="true"
       aria-label="Sleep timer with gentle fade-out"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 pt-safe-modal pb-safe animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111824] p-6 shadow-2xl space-y-5 animate-dialog-pop"
+        className="w-full max-w-md max-h-[85dvh] overflow-y-auto custom-scroll rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111824] p-5 sm:p-6 shadow-2xl space-y-5 animate-dialog-pop"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -94,7 +94,7 @@ export function SleepTimerModal({
           <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
             Quick durations
           </div>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
             {PRESET_MINUTES.map((m) => (
               <button
                 key={m}
@@ -162,9 +162,13 @@ export function SleepTimerModal({
           </button>
         </div>
 
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-          <VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Tip: Start a calming sound or chakra first, then set your sleep timer.</span>
+        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
+          <VolumeX className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Uses real-time audio scheduling so playback and gentle fade-out continue even when your
+            phone screen turns off. If a sound is already playing, setting a longer sleep timer
+            automatically extends it to match.
+          </span>
         </p>
       </div>
     </div>

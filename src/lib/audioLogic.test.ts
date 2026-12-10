@@ -6,6 +6,8 @@ import {
   buildChakraPlayLayers,
   buildScanConfig,
   computePracticeStats,
+  computeRemainingSeconds,
+  computeSleepFadeSchedule,
   decodeSharePayload,
   encodeSharePayload,
   encodeTextToFrequencies,
@@ -307,6 +309,34 @@ test('encodeSharePayload and decodeSharePayload safely round-trip mixes and rout
 
   assert.equal(decodeSharePayload('not-valid-base64!!!'), null);
   assert.equal(decodeSharePayload(''), null);
+});
+
+test('computeRemainingSeconds and computeSleepFadeSchedule stay accurate across screen sleep jumps', () => {
+  const start = 1_700_000_000_000;
+  const end = start + 15 * 60 * 1000; // 15 minutes
+
+  // 10 minutes pass while screen is off (no JS interval ticks)
+  assert.equal(computeRemainingSeconds(end, start + 10 * 60 * 1000), 300);
+  assert.equal(computeRemainingSeconds(end, end + 5000), 0);
+  assert.equal(computeRemainingSeconds(null, start), 0);
+
+  // Hardware fade schedule with 20s fade when 5 min remain
+  const sched = computeSleepFadeSchedule(end, 20, start + 10 * 60 * 1000);
+  assert.equal(sched.isExpired, false);
+  assert.equal(sched.remainingSec, 300);
+  assert.equal(sched.fadeDelaySec, 280);
+  assert.equal(sched.fadeDurationSec, 20);
+
+  // Inside the fade window (only 8s left, fade requested 20s)
+  const late = computeSleepFadeSchedule(end, 20, end - 8000);
+  assert.equal(late.isExpired, false);
+  assert.equal(late.fadeDelaySec, 0);
+  assert.equal(late.fadeDurationSec, 8);
+
+  // Past end time
+  const expired = computeSleepFadeSchedule(end, 20, end + 1000);
+  assert.equal(expired.isExpired, true);
+  assert.equal(expired.remainingSec, 0);
 });
 
 

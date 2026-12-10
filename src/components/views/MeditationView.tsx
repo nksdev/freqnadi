@@ -75,6 +75,32 @@ export function MeditationView({
   }, [stopSignal]);
 
   useEffect(() => {
+    if (!breathRunning) return;
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    const acquireLock = async () => {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        };
+        if (nav.wakeLock && document.visibilityState === 'visible') {
+          wakeLock = await nav.wakeLock.request('screen');
+        }
+      } catch {
+        // unsupported or blocked
+      }
+    };
+    void acquireLock();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void acquireLock();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      if (wakeLock) wakeLock.release().catch(() => {});
+    };
+  }, [breathRunning]);
+
+  useEffect(() => {
     return () => {
       if (breathIntervalRef.current) clearInterval(breathIntervalRef.current);
     };
@@ -83,11 +109,11 @@ export function MeditationView({
   const startBreath = () => {
     stopBreath();
     const [inhale, exhale] = breathPattern.split(',').map(Number);
-    const startMs = performance.now();
+    const startMs = Date.now();
     setBreathRunning(true);
 
     const tick = () => {
-      const t = (performance.now() - startMs) / 1000;
+      const t = (Date.now() - startMs) / 1000;
       if (t >= 300) {
         stopBreath();
         setBreathPhase('Done');
